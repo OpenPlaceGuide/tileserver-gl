@@ -618,6 +618,7 @@ export const serve_data = {
     delete tileJSON['mtime'];
     delete tileJSON['scheme'];
     tileJSON['tilejson'] = '3.0.0';
+    tileJSON['id'] = id;
 
     Object.assign(tileJSON, params.tilejson || {});
     fixTileJSONCenter(tileJSON);
