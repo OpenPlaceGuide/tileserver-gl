@@ -668,18 +668,22 @@ async function start(opts) {
       } else {
         path = `${type}/${id}`;
       }
-      info.tiles = getTileUrls(
-        req,
-        info.tiles,
-        path,
-        tileSize,
-        info.format,
-        opts.publicUrl,
-        {
-          pbf: options.pbfAlias,
-        },
-        opts.allowedHosts,
-      );
+      // For proxied remote TileJSON sources the tile URLs are already absolute;
+      // do not rewrite them through the local tile endpoint.
+      if (!info.tiles || !info.tiles[0] || !info.tiles[0].startsWith('http')) {
+        info.tiles = getTileUrls(
+          req,
+          info.tiles,
+          path,
+          tileSize,
+          info.format,
+          opts.publicUrl,
+          {
+            pbf: options.pbfAlias,
+          },
+          opts.allowedHosts,
+        );
+      }
       arr.push(info);
     }
     return arr;

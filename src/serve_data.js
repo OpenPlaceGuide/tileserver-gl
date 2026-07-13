@@ -651,6 +651,10 @@ export const serve_data = {
     tileJSON['id'] = id;
 
     Object.assign(tileJSON, params.tilejson || {});
+
+    if (!tileJSON['format']) {
+      tileJSON['format'] = 'pbf';
+    }
     fixTileJSONCenter(tileJSON);
 
     if (options.dataDecoratorFunc) {

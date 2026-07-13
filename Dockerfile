@@ -41,12 +41,12 @@ WORKDIR /usr/src/app
 
 COPY package.json package-lock.json ./
 
-RUN npm config set fetch-retries 5 && \
+RUN     npm config set fetch-retries 5 && \
     npm config set fetch-retry-mintimeout 100000 && \
     npm config set fetch-retry-maxtimeout 600000 && \
     npm ci --omit=dev && \
-    # Build canvas from source for the Noble architecture
-    npm_config_build_from_source=true npm rebuild canvas && \
+    npm install-scripts approve canvas sqlite3 @maplibre/maplibre-gl-native && \
+    npm rebuild canvas sqlite3 @maplibre/maplibre-gl-native && \
     chown -R root:root /usr/src/app
 
 # --- Final Stage ---
