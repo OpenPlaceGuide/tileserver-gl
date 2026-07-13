@@ -404,6 +404,9 @@ async function start(opts) {
                 } else if (Object.hasOwn(sourceData, 'mbtiles')) {
                   currentFileType = 'mbtiles';
                   currentInputFileValue = sourceData.mbtiles;
+                } else if (Object.hasOwn(sourceData, 'remote_tilejson')) {
+                  currentFileType = 'tilejson';
+                  currentInputFileValue = sourceData.remote_tilejson;
                 }
 
                 if (currentFileType && currentInputFileValue) {
@@ -471,7 +474,7 @@ async function start(opts) {
                     .map((id) => {
                       // eslint-disable-next-line security/detect-object-injection
                       const src = data[id];
-                      return `${id} -> ${src.pmtiles || src.mbtiles || 'unknown'}`;
+                      return `${id} -> ${src.pmtiles || src.mbtiles || src.remote_tilejson || 'unknown'}`;
                     })
                     .join(', ')}`,
                 );
@@ -551,9 +554,9 @@ async function start(opts) {
         // eslint-disable-next-line security/detect-object-injection -- id is from Object.keys of data config
         const item = data[id];
 
-        if (!item.pmtiles && !item.mbtiles) {
+        if (!item.pmtiles && !item.mbtiles && !item.remote_tilejson) {
           console.log(
-            `Missing "pmtiles" or "mbtiles" property for ${id} data source`,
+            `Missing "pmtiles", "mbtiles" or "remote_tilejson" property for ${id} data source`,
           );
           continue;
         }
@@ -638,6 +641,9 @@ async function start(opts) {
           req,
           opts.allowedHosts,
         )}styles/${id}/style.json${query}`,
+        'source:url': styleJSON.metadata
+          ? styleJSON.metadata['openmaptiles:mapbox:source:url']
+          : undefined,
       });
     }
     res.send(result);

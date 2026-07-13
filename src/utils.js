@@ -655,7 +655,7 @@ export async function fetchTileData(source, sourceType, z, x, y) {
       console.error('Error fetching PMTiles tile:', error);
       return null;
     }
-  } else if (sourceType === 'mbtiles') {
+  } else if (sourceType === 'mbtiles' || sourceType === 'tilejson') {
     return new Promise((resolve) => {
       source.getTile(z, x, y, (err, tileData, tileHeader) => {
         if (err || tileData == null) {
@@ -665,4 +665,5 @@ export async function fetchTileData(source, sourceType, z, x, y) {
       });
     });
   }
+  return null;
 }

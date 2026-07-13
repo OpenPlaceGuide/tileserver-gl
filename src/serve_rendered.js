@@ -36,6 +36,7 @@ import {
   fetchTileData,
   readFile,
 } from './utils.js';
+import TileJSON from '@mapbox/tilejson';
 import { openPMtiles, getPMtilesInfo } from './pmtiles_adapter.js';
 import { renderOverlay, renderWatermark, renderAttribution } from './render.js';
 import fsp from 'node:fs/promises';
@@ -1777,7 +1778,59 @@ export const serve_rendered = {
           }
         }
 
-        if (sourceType === 'pmtiles') {
+        if (sourceType === 'tilejson') {
+          // eslint-disable-next-line security/detect-object-injection -- name is from style sources object keys
+          map.sources[name] = await new Promise((resolve, reject) => {
+            const tileJSONSource = new TileJSON(inputFile, (err) => {
+              if (err) {
+                reject(err);
+                return;
+              }
+              resolve(tileJSONSource);
+            });
+          });
+          // eslint-disable-next-line security/detect-object-injection -- name is from style sources object keys
+          map.sourceTypes[name] = 'tilejson';
+          const info = await new Promise((resolve, reject) => {
+            // eslint-disable-next-line security/detect-object-injection -- name is from style sources object keys
+            map.sources[name].getInfo((err, info) => {
+              if (err) {
+                reject(err);
+                return;
+              }
+              resolve(info);
+            });
+          });
+
+          const type = source.type;
+          Object.assign(source, info);
+          source.type = type;
+          source.url = inputFile;
+
+          if (options.dataDecoratorFunc) {
+            source = options.dataDecoratorFunc(name, 'tilejson', source);
+          }
+
+          if (
+            !attributionOverride &&
+            source.attribution &&
+            source.attribution.length > 0
+          ) {
+            if (!tileJSON.attribution.includes(source.attribution)) {
+              if (tileJSON.attribution.length > 0) {
+                tileJSON.attribution += ' | ';
+              }
+              tileJSON.attribution += source.attribution;
+            }
+          }
+
+          // Set sparse flag: user config overrides format-based default
+          // Vector tiles (pbf) default to false (204), raster tiles default to true (404)
+          const isVector = source.format === 'pbf';
+          // eslint-disable-next-line security/detect-object-injection -- name is from style sources object keys
+          map.sparseFlags[name] =
+            dataInfo.sparse ?? options.sparse ?? !isVector;
+        } else if (sourceType === 'pmtiles') {
           // eslint-disable-next-line security/detect-object-injection -- name is from style sources object keys
           map.sources[name] = openPMtiles(
             inputFile,

@@ -8,6 +8,7 @@ import express from 'express';
 import { PbfReader } from 'pbf';
 import { VectorTile } from '@mapbox/vector-tile';
 import { SphericalMercator } from '@mapbox/sphericalmercator';
+import TileJSON from '@mapbox/tilejson';
 
 import {
   fixTileJSONCenter,
@@ -498,18 +499,22 @@ export const serve_data = {
       }
       const tileSize = undefined;
       const info = clone(item.tileJSON);
-      info.tiles = getTileUrls(
-        req,
-        info.tiles,
-        `data/${req.params.id}`,
-        tileSize,
-        info.format,
-        item.publicUrl,
-        {
-          pbf: options.pbfAlias,
-        },
-        allowedHosts,
-      );
+      // For proxied remote TileJSON sources the tile URLs are already absolute;
+      // do not rewrite them through the local tile endpoint.
+      if (!info.tiles || !info.tiles[0] || !info.tiles[0].startsWith('http')) {
+        info.tiles = getTileUrls(
+          req,
+          info.tiles,
+          `data/${req.params.id}`,
+          tileSize,
+          info.format,
+          item.publicUrl,
+          {
+            pbf: options.pbfAlias,
+          },
+          allowedHosts,
+        );
+      }
       return res.send(info);
     });
 
@@ -530,7 +535,10 @@ export const serve_data = {
     const { publicUrl, verbose, ignoreMissingFiles } = programOpts;
     let inputFile;
     let inputType;
-    if (params.pmtiles) {
+    if (params.remote_tilejson) {
+      inputType = 'tilejson';
+      inputFile = params.remote_tilejson;
+    } else if (params.pmtiles) {
       inputType = 'pmtiles';
       // PMTiles supports HTTP, HTTPS, and S3 URLs
       if (isValidRemoteUrl(params.pmtiles)) {
@@ -555,12 +563,14 @@ export const serve_data = {
       console.log(`[INFO] Loading data source '${id}' from: ${inputFile}`);
     }
 
-    let tileJSON = {
-      tiles: params.domains || options.domains,
-    };
+    let tileJSON = {};
+
+    if (inputType !== 'tilejson') {
+      tileJSON.tiles = params.domains || options.domains;
+    }
 
     // Only check file stats for local files, not remote URLs
-    if (!isValidRemoteUrl(inputFile)) {
+    if (inputType !== 'tilejson' && !isValidRemoteUrl(inputFile)) {
       try {
         const inputFileStats = await fsp.stat(inputFile);
         if (!inputFileStats.isFile() || inputFileStats.size === 0) {
@@ -580,12 +590,32 @@ export const serve_data = {
     let source;
     let sourceType;
     tileJSON['name'] = id;
-    tileJSON['format'] = 'pbf';
-    tileJSON['encoding'] = params['encoding'];
-    tileJSON['tileSize'] = params['tileSize'];
+    if (inputType !== 'tilejson') {
+      tileJSON['format'] = 'pbf';
+      tileJSON['encoding'] = params['encoding'];
+      tileJSON['tileSize'] = params['tileSize'];
+    }
 
     try {
-      if (inputType === 'pmtiles') {
+      if (inputType === 'tilejson') {
+        sourceType = 'tilejson';
+        const info = await new Promise((resolve, reject) => {
+          source = new TileJSON(inputFile, (err) => {
+            if (err) {
+              reject(err);
+              return;
+            }
+            source.getInfo((err, info) => {
+              if (err) {
+                reject(err);
+                return;
+              }
+              resolve(info);
+            });
+          });
+        });
+        Object.assign(tileJSON, info);
+      } else if (inputType === 'pmtiles') {
         source = openPMtiles(
           inputFile,
           params.s3Profile,
